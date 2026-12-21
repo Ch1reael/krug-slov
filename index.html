@@ -262,6 +262,12 @@
     #gardenPanel { width: min(1000px, 100%); padding: 1rem 1.4rem; }
     #garden { height: 15rem; --plant: 3rem; }
   }
+  /* ---------- iPad upright and other narrow screens: title above the score ---------- */
+  @media (max-width: 900px) {
+    #center { flex-direction: column; align-items: center; gap: 0; min-width: 0; }
+    #levelTitle { line-height: 1.15; white-space: nowrap; }
+    #progress { line-height: 1.15; }
+  }
   /* ---------- phones ---------- */
   @media (max-width: 600px) {
     header { gap: 6px; }
@@ -311,7 +317,7 @@
     </div>
     <div class="head-right">
       <button class="btn icon" id="themeBtn" aria-label="Тема">🌙</button>
-      <button class="btn icon" id="exitBtn" aria-label="Выйти из игры" hidden>✕<span class="lbl"> Выйти</span></button>
+      <button class="btn icon" id="exitBtn" aria-label="Выйти из игры" hidden>✕</button>
     </div>
   </header>
 
