@@ -433,6 +433,12 @@
   function setMsg(text, color) {
     msgEl.textContent = text;
     msgEl.style.color = color || '';
+    // a long message must not spill onto the letter wheel: shrink it until it fits in two lines
+    msgEl.style.fontSize = '';
+    let fs = parseFloat(getComputedStyle(msgEl).fontSize);
+    while (text && msgEl.scrollHeight > msgEl.clientHeight + 1 && fs > 13) {
+      fs -= 1; msgEl.style.fontSize = fs + 'px';
+    }
     msgEl.style.opacity = 1;
     clearTimeout(msgTimer);
     if (text) msgTimer = setTimeout(() => { msgEl.style.opacity = 0; }, 2200);
@@ -599,7 +605,7 @@
     const open = lv.targets.filter((wi) => !st.f.includes(lv.words[wi].n));
     if (!open.length) return;
     if (save.hints <= 0) {
-      setMsg('Подсказки закончились. Найдите бонусное слово ⭐ или пройдите уровень');
+      setMsg('Подсказки закончились. Найдите бонусное слово ⭐');
       clearTimeout(msgTimer); msgTimer = setTimeout(() => { msgEl.style.opacity = 0; }, 4000);
       haptic('warning');
       return;

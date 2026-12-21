@@ -150,8 +150,10 @@
   #word.good { background: var(--ok); }
   @keyframes shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-12px); } 40%,80% { transform: translateX(12px); } }
   #msg {
-    font-size: 1.2rem; font-weight: 700; color: var(--muted);
-    height: 1.6rem; text-align: center; transition: opacity .3s;
+    font-size: 1.15rem; font-weight: 700; color: var(--muted); line-height: 1.15;
+    height: 2.5rem; text-align: center; transition: opacity .3s;   /* room for two lines */
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    max-width: 100%;
   }
 
   /* ---------- letter wheel ---------- */
@@ -382,7 +384,7 @@
 </div>
 
 <!-- ?v=… makes Telegram load fresh files after an update: raise the number when you change game.js -->
-<script src="levels.js?v=4"></script>
-<script src="game.js?v=4"></script>
+<script src="levels.js?v=5"></script>
+<script src="game.js?v=5"></script>
 </body>
 </html>
