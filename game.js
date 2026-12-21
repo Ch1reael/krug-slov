@@ -395,6 +395,13 @@
   function updateProgress() {
     const found = lv.targets.filter((wi) => st.f.includes(lv.words[wi].n)).length;
     $('progress').textContent = found + ' / ' + lv.targets.length;
+    // solved level: swap hint/shuffle for a big "next level" button
+    const solved = found === lv.targets.length;
+    const lastLevel = lv.index >= LEVELS.length - 1;
+    $('hintBtn').hidden = solved;
+    $('shuffleBtn').hidden = solved;
+    $('levelNextBtn').hidden = !solved;
+    $('levelNextBtn').textContent = lastLevel ? 'К списку уровней' : 'Следующий уровень ▶';
   }
 
   let msgTimer = null;
@@ -689,7 +696,7 @@
     }
     $('winTitle').textContent = last ? 'Все уровни пройдены!' : 'Молодец!';
     $('winText').textContent = text;
-    $('nextBtn').textContent = last ? 'К списку уровней' : 'Дальше ▶';
+    $('nextBtn').textContent = last ? 'К списку уровней' : 'Следующий уровень ▶';
     show('win');
   }
   function goNext() {
@@ -697,6 +704,7 @@
     else openLevel(lv.index + 1);
   }
   $('nextBtn').addEventListener('click', () => { hide('win'); goNext(); });
+  $('levelNextBtn').addEventListener('click', goNext);
   $('winGardenBtn').addEventListener('click', () => { hide('win'); showGarden(lv.index, true); });
 
   // ---------- garden screen ----------
@@ -782,7 +790,7 @@
     gardenThenNext = !!thenNext;
     gardenGrow = growIndex;
     gardenPlot = growIndex >= 0 ? plotOf(growIndex) : (lv ? Math.min(plotOf(lv.index), lastOpenPlot()) : 0);
-    $('closeGardenBtn').textContent = gardenThenNext && lv.index < LEVELS.length - 1 ? 'Дальше ▶' : 'Вернуться к игре';
+    $('closeGardenBtn').textContent = gardenThenNext && lv.index < LEVELS.length - 1 ? 'Следующий уровень ▶' : 'Вернуться к игре';
     renderPlot();
     show('gardenView');
   }
