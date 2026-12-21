@@ -23,7 +23,7 @@ A simple Russian word-circle crossword built as a Telegram Mini App. It has larg
   To change plot themes or plants, edit the `SEASONS` list in `game.js`.
 - **🌙 / ☀️** in the top right corner switches between the light and dark themes. The choice is remembered. The game starts in the light theme. In the dark theme the garden turns into a night garden with a moon and stars.
 - Е and Ё count as the same letter.
-- Progress is saved automatically on the device and in Telegram's cloud storage.
+- Progress is saved automatically on the device and in Telegram's cloud storage, so it follows her Telegram account to any phone, tablet or computer (it must be the same bot). Each level is stored in the cloud separately, so there's no size limit as levels are added. When the game opens, the device copy and the cloud copy are merged level by level, and the copy of each level that changed last wins. The grey line at the bottom of the ☰ Уровни menu shows the cloud status.
 
 ## Adding a level
 

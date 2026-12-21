@@ -207,7 +207,14 @@
   window.__levels = LEVELS; // handy for checking levels in the browser console
 
   // ============================================================
-  //  Saved progress (localStorage + Telegram CloudStorage)
+  //  Saved progress
+  //  • on the device: localStorage (the whole save under one key);
+  //  • in Telegram's cloud (same bot + same Telegram account on any device):
+  //    one CloudStorage key per level ("l_<id>") plus "meta" for hints, theme
+  //    and current level. A cloud value may hold at most 4096 characters, so
+  //    one key per level stays small however many levels are added;
+  //  • when the game opens, the cloud copy and the device copy are merged
+  //    level by level: the copy of a level that was changed last wins.
   // ============================================================
   const STORE_KEY = 'krug_slov_v1';
   let save = { ts: 0, current: null, levels: {} };
@@ -217,9 +224,18 @@
   const HINTS_START = 5;      // hints in the bank when the game is opened for the first time
   const HINTS_PER_BONUS = 1;  // reward for each bonus word (first time it is found)
   const HINTS_PER_LEVEL = 1;  // reward for each level (first time it is completed)
+  function normLevel(l) {
+    l.f = l.f || []; l.h = l.h || []; l.b = l.b || [];
+    l.d = l.d ? 1 : 0;
+    l.r = l.r || l.d;   // levels done before the hint bank existed were already "rewarded"
+    l.t = l.t || 0;     // when this level last changed (0 = unknown)
+    return l;
+  }
   function fixSave() {
     if (typeof save.hints !== 'number') save.hints = HINTS_START;
-    for (const id in save.levels) if (save.levels[id].d) save.levels[id].r = 1;  // levels done before the bank existed
+    save.ht = save.ht || 0;   // when the hint bank last changed
+    save.mt = save.mt || 0;   // when the theme / current level was last changed by hand
+    for (const id in save.levels) normLevel(save.levels[id]);
   }
   fixSave();
 
@@ -238,28 +254,137 @@
   applyTheme();
 
   function levelState(lv) {
-    if (!save.levels[lv.id]) save.levels[lv.id] = { f: [], h: [], b: [], d: 0 };
+    if (!save.levels[lv.id]) save.levels[lv.id] = normLevel({});
     return save.levels[lv.id];
   }
+
   let saveTimer = null;
+  let booting = true;       // until the cloud copy has been read and merged
+  let cloudReady = false;   // only then may the cloud be written to
+  let cloudStatus = HAS_CLOUD ? 'загружается…' : 'недоступно';
+  const known = {};         // level id -> its content as last seen (to notice changes)
+  const knownMeta = {};
+  const dirty = new Set();  // cloud keys waiting to be uploaded
+
+  function levelBody(l) { return JSON.stringify([l.f, l.h, l.b, l.d, l.r || 0]); }
+  function metaJSON() {
+    return JSON.stringify({ hints: save.hints, ht: save.ht, theme: save.theme || null, current: save.current, mt: save.mt });
+  }
+  // find what changed since last time; stamp it with the time so the newest copy wins later
+  function noteChanges() {
+    const now = Date.now(), stamp = !booting;
+    for (const id in save.levels) {
+      const l = save.levels[id], b = levelBody(l);
+      if (known[id] !== b) { if (stamp) l.t = now; known[id] = b; dirty.add('l_' + id); }
+    }
+    if (knownMeta.hints !== save.hints) {
+      if (stamp) save.ht = now;
+      knownMeta.hints = save.hints; dirty.add('meta');
+    }
+    if (knownMeta.theme !== save.theme || knownMeta.current !== save.current) {
+      if (stamp) save.mt = now;
+      knownMeta.theme = save.theme; knownMeta.current = save.current; dirty.add('meta');
+    }
+  }
+  noteChanges(); dirty.clear();   // what is on the device now counts as "seen"
+
   function persist() {
     save.ts = Date.now();
-    const str = JSON.stringify(save);
-    try { localStorage.setItem(STORE_KEY, str); } catch (e) {}
+    noteChanges();
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch (e) {}
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      if (HAS_CLOUD && str.length < 4000) tgCall(() => tg.CloudStorage.setItem(STORE_KEY, str, () => {}));
-    }, 600);
+    saveTimer = setTimeout(flushCloud, 600);
   }
+  function flushCloud() {
+    if (!HAS_CLOUD || !cloudReady || !dirty.size) return;
+    const keys = [...dirty]; dirty.clear();
+    keys.forEach((k) => {
+      const val = k === 'meta' ? metaJSON() : save.levels[k.slice(2)] && JSON.stringify(save.levels[k.slice(2)]);
+      if (!val) return;
+      tgCall(() => tg.CloudStorage.setItem(k, val, (err) => {
+        if (err) { dirty.add(k); cloudStatus = 'ошибка записи: ' + err; }
+        else cloudStatus = 'сохранено ✓';
+      }));
+    });
+  }
+
+  // which copy of a level to keep: the one changed last; if unknown, the one with more progress
+  function progressOf(l) { return (l.d ? 1000 : 0) + l.f.length; }
+  function cloudWins(c, l) {
+    if (!l) return true;
+    if (c.t !== l.t) return c.t > l.t;
+    return progressOf(c) > progressOf(l);
+  }
+
   function loadCloud() {
-    if (!HAS_CLOUD) return;
-    tgCall(() => tg.CloudStorage.getItem(STORE_KEY, (err, val) => {
-      if (err || !val) return;
-      try {
-        const s = JSON.parse(val);
-        if (s && s.levels && s.ts > save.ts) { save = s; fixSave(); try { localStorage.setItem(STORE_KEY, val); } catch (e) {} applyTheme(); openLevel(currentIndexFromSave()); }
-      } catch (e) {}
+    if (!HAS_CLOUD) { booting = false; return; }
+    const fail = (err) => { cloudStatus = 'ошибка чтения: ' + err; booting = false; };
+    tgCall(() => tg.CloudStorage.getKeys((err, keys) => {
+      if (err) return fail(err);
+      const want = (keys || []).filter((k) => k === 'meta' || k === STORE_KEY || k.indexOf('l_') === 0);
+      const chunks = [];
+      for (let i = 0; i < want.length; i += 50) chunks.push(want.slice(i, i + 50));
+      const got = {};
+      let left = chunks.length, failed = false;
+      if (!left) return mergeCloud(got);
+      chunks.forEach((ch) => tgCall(() => tg.CloudStorage.getItems(ch, (e, vals) => {
+        if (failed) return;
+        if (e) { failed = true; return fail(e); }
+        Object.assign(got, vals || {});
+        if (--left === 0) mergeCloud(got);
+      })));
     }));
+  }
+
+  function mergeCloud(got) {
+    const parse = (v) => { try { return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+    const hadLocalProgress = Object.keys(save.levels).some((id) => progressOf(save.levels[id]) > 0);
+    let changed = false;
+
+    // cloud levels: from the per-level keys, plus the single key used by earlier versions
+    const cloud = {};
+    const old = parse(got[STORE_KEY]);
+    if (old && old.levels) for (const id in old.levels) cloud[id] = normLevel(old.levels[id]);
+    for (const k in got) {
+      if (k.indexOf('l_') !== 0) continue;
+      const c = parse(got[k]); if (!c) continue;
+      const id = k.slice(2); normLevel(c);
+      if (!cloud[id] || cloudWins(c, cloud[id])) cloud[id] = c;
+    }
+    for (const id in cloud) {
+      if (cloudWins(cloud[id], save.levels[id])) {
+        save.levels[id] = cloud[id]; known[id] = levelBody(cloud[id]); changed = true;
+      }
+    }
+    // upload every level whose cloud copy is missing or different
+    for (const id in save.levels) {
+      const c = parse(got['l_' + id]);
+      if (!c || levelBody(normLevel(c)) !== levelBody(save.levels[id]) || c.t !== save.levels[id].t) dirty.add('l_' + id);
+    }
+
+    // hints, theme, current level: the copy changed last wins (the cloud wins a tie)
+    let m = parse(got.meta);
+    if (!m && old && !hadLocalProgress) m = { hints: old.hints, ht: 0, theme: old.theme, current: old.current, mt: 0 };
+    if (m) {
+      if (typeof m.hints === 'number' && (m.ht || 0) >= save.ht) {
+        if (save.hints !== m.hints) changed = true;
+        save.hints = m.hints; save.ht = m.ht || 0;
+      }
+      if ((m.mt || 0) >= save.mt) {
+        if (save.theme !== (m.theme || undefined) || (m.current && save.current !== m.current)) changed = true;
+        save.theme = m.theme || undefined;
+        if (m.current) save.current = m.current;
+        save.mt = m.mt || 0;
+      }
+    }
+    knownMeta.hints = save.hints; knownMeta.theme = save.theme; knownMeta.current = save.current;
+    if (!got.meta || got.meta !== metaJSON()) dirty.add('meta');
+
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch (e) {}
+    booting = false; cloudReady = true; cloudStatus = 'сохранено ✓';
+    flushCloud();
+    if (got[STORE_KEY]) tgCall(() => tg.CloudStorage.removeItem(STORE_KEY, () => {}));  // old format, now copied
+    if (changed) { applyTheme(); openLevel(currentIndexFromSave()); }
   }
   function currentIndexFromSave() {
     const i = LEVELS.findIndex((l) => l.id === save.current);
@@ -633,7 +758,8 @@
     if (tg && tg.initData) {
       $('tgInfo').textContent = 'Telegram ' + tg.version + ' · ' + tg.platform +
         ' · полный экран: ' + (tg.isFullscreen ? 'да' : 'нет') +
-        (window.__fsError ? ' (' + window.__fsError + ')' : '');
+        (window.__fsError ? ' (' + window.__fsError + ')' : '') +
+        ' · облако: ' + cloudStatus;
     }
     const list = $('levelList'); list.innerHTML = '';
     LEVELS.forEach((l, i) => {
@@ -665,7 +791,7 @@
   $('confirmYes').addEventListener('click', () => {
     // bonus words and the "already rewarded" mark stay, so restarting can't farm hints
     const old = save.levels[lv.id] || {};
-    save.levels[lv.id] = { f: [], h: [], b: old.b || [], d: 0, r: old.r || 0 };
+    save.levels[lv.id] = normLevel({ f: [], h: [], b: old.b || [], d: 0, r: old.r || 0, t: old.t || 0 });
     persist();
     hide('confirm'); hide('menu');
     openLevel(lv.index);
@@ -877,11 +1003,8 @@
   if (tg && tg.initData) {
     $('exitBtn').hidden = false;
     $('exitBtn').addEventListener('click', () => {
-      save.ts = Date.now();
-      const str = JSON.stringify(save);
-      try { localStorage.setItem(STORE_KEY, str); } catch (e) {}
-      if (HAS_CLOUD && str.length < 4000) tgCall(() => tg.CloudStorage.setItem(STORE_KEY, str, () => {}));
-      setTimeout(() => tgCall(() => tg.close()), 250);
+      persist(); clearTimeout(saveTimer); flushCloud();
+      setTimeout(() => tgCall(() => tg.close()), 400);
     });
   }
 
