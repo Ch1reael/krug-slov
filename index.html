@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>Круг слов</title>
+<script src="telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #f6efe3;
+    --bg2: #ede2cf;
+    --ink: #2b2118;
+    --muted: #6d5d4b;
+    --accent: #d9682b;
+    --accent-dark: #b4501a;
+    --cell-empty: #ffffff;
+    --cell-border: #c9b79c;
+    --cell-found: #3e8e5e;
+    --cell-hint: #e8a33a;
+    --wheel-bg: #fffaf2;
+    --letter-bg: #ffffff;
+    --letter-sel: #d9682b;
+    --line: rgba(217, 104, 43, .75);
+    --ok: #3e8e5e;
+    --bad: #c0392b;
+    --surface: #ffffff;
+    --shadow: #c9b79c;
+    --backdrop: rgba(43, 33, 24, .55);
+    --sky-top: #bfe3f7;
+    --sky-bottom: #eaf6fc;
+    --grass-top: #8ccf6e;
+    --grass-bottom: #5fae4c;
+    --mound: #a77a4f;
+    --radius: 18px;
+    font-size: clamp(18px, 2.7vmin, 30px);
+  }
+  /* ---------- dark theme ---------- */
+  html.dark {
+    --bg: #1d1916;
+    --bg2: #2f2823;
+    --ink: #f4eadc;
+    --muted: #bfae98;
+    --accent: #e67d3e;
+    --accent-dark: #a5501f;
+    --cell-empty: #3a312b;
+    --cell-border: #7a6957;
+    --cell-found: #3f9a66;
+    --cell-hint: #d4922c;
+    --wheel-bg: #27211d;
+    --letter-bg: #3b332d;
+    --letter-sel: #e67d3e;
+    --line: rgba(230, 125, 62, .8);
+    --surface: #3b332d;
+    --shadow: #120f0c;
+    --backdrop: rgba(0, 0, 0, .65);
+    --sky-top: #0f1b3a;
+    --sky-bottom: #2a3a66;
+    --grass-top: #2f6b3a;
+    --grass-bottom: #1f4a28;
+    --mound: #5a4330;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, Arial, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+  button { font-family: inherit; color: inherit; cursor: pointer; }
+
+  #app {
+    height: var(--app-h, 100vh);
+    display: flex; flex-direction: column;
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+             max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    gap: 10px;
+  }
+
+  /* ---------- header ---------- */
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex: 0 0 auto;
+  }
+  .btn {
+    border: none; border-radius: var(--radius);
+    background: var(--surface); box-shadow: 0 3px 0 var(--shadow);
+    font-size: 1.15rem; font-weight: 700;
+    padding: .55em 1em; min-height: 2.6em;
+    display: inline-flex; align-items: center; justify-content: center; gap: .4em;
+    transition: transform .08s;
+  }
+  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow); }
+  .btn.primary { background: var(--accent); color: #fff; box-shadow: 0 3px 0 var(--accent-dark); }
+  .btn.primary:active { box-shadow: 0 1px 0 var(--accent-dark); }
+  #levelTitle { font-size: 1.5rem; font-weight: 800; text-align: center; flex: 1; }
+  #progress { font-size: 1.1rem; font-weight: 700; color: var(--muted); min-width: 5.5em; text-align: right; }
+
+  /* ---------- layout ---------- */
+  #main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+  #board { flex: 1 1 auto; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
+  #controls { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  @media (orientation: landscape) {
+    #main { flex-direction: row; }
+    #board { flex: 1.25 1 0; }
+    #controls { flex: 1 1 0; justify-content: center; min-width: 0; }
+  }
+
+  /* ---------- crossword grid ---------- */
+  #grid { position: relative; }
+  .cell {
+    position: absolute;
+    background: var(--cell-empty);
+    border: 2px solid var(--cell-border);
+    border-radius: 18%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; color: transparent;
+    transition: background .25s, color .25s, transform .25s;
+  }
+  .cell.open { background: var(--cell-found); border-color: var(--cell-found); color: #fff; }
+  .cell.hint { background: var(--cell-hint); border-color: var(--cell-hint); color: #fff; }
+  .cell.pop { animation: pop .45s ease; }
+  .cell.flash { animation: flash .7s ease; }
+  @keyframes pop { 0% { transform: scale(1); } 45% { transform: scale(1.22); } 100% { transform: scale(1); } }
+  @keyframes flash { 0%,100% { filter: none; } 30%,70% { filter: brightness(1.35); transform: scale(1.1); } }
+
+  /* ---------- current word + message ---------- */
+  #preview {
+    height: 3.6rem; display: flex; align-items: center; justify-content: center; gap: 18px;
+  }
+  #word {
+    font-size: 2.1rem; font-weight: 800; letter-spacing: .12em;
+    background: var(--accent); color: #fff; border-radius: 14px;
+    padding: 0 .5em; line-height: 1.25; min-width: 1em;
+  }
+  #word:empty { background: transparent; }
+  #word.shake { animation: shake .4s; background: var(--bad); }
+  #word.good { background: var(--ok); }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-12px); } 40%,80% { transform: translateX(12px); } }
+  #msg {
+    font-size: 1.2rem; font-weight: 700; color: var(--muted);
+    height: 1.6rem; text-align: center; transition: opacity .3s;
+  }
+
+  /* ---------- letter wheel ---------- */
+  #wheelWrap { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; }
+  #wheel {
+    position: relative; border-radius: 50%;
+    background: var(--wheel-bg); box-shadow: inset 0 0 0 3px var(--bg2), 0 6px 18px rgba(0,0,0,.12);
+    touch-action: none;
+  }
+  #wheel svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .letter {
+    position: absolute; border-radius: 50%;
+    background: var(--letter-bg); box-shadow: 0 3px 0 var(--shadow);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; transform: translate(-50%, -50%);
+    transition: left .35s ease, top .35s ease, background .1s, color .1s;
+    pointer-events: none;
+  }
+  .letter.sel { background: var(--letter-sel); color: #fff; box-shadow: 0 3px 0 var(--accent-dark); }
+  .side { display: flex; visibility: hidden; }
+  .side.show { visibility: visible; }
+  .round {
+    width: 3.4rem; height: 3.4rem; border-radius: 50%; border: none;
+    font-size: 1.7rem; font-weight: 800;
+    background: var(--surface); box-shadow: 0 3px 0 var(--shadow);
+  }
+  .round.ok { background: var(--ok); color: #fff; box-shadow: 0 3px 0 #2d6b46; }
+  .round:disabled { opacity: .35; }
+
+  #buttons { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+
+  /* ---------- overlays ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 10;
+    background: var(--backdrop);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .panel {
+    background: var(--bg); border-radius: 26px; padding: 1.4rem;
+    width: min(680px, 100%); max-height: 100%; overflow: auto;
+    box-shadow: 0 10px 40px rgba(0,0,0,.3); text-align: center;
+  }
+  .panel h2 { margin: .2em 0 .6em; font-size: 1.9rem; }
+  .panel p { font-size: 1.3rem; margin: .4em 0 1em; color: var(--muted); }
+  #levelList { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); gap: 12px; margin-bottom: 1.2rem; }
+  .lvl {
+    aspect-ratio: 1; border: none; border-radius: 18px;
+    font-size: 1.6rem; font-weight: 800; background: var(--surface); box-shadow: 0 3px 0 var(--shadow);
+    position: relative;
+  }
+  .lvl.done { background: var(--cell-found); color: #fff; box-shadow: 0 3px 0 #2d6b46; }
+  .lvl.current { outline: 4px solid var(--accent); outline-offset: 2px; }
+  .lvl.done::after { content: "✓"; position: absolute; top: 4px; right: 8px; font-size: .9rem; }
+  .panel .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .big-emoji { font-size: 4rem; line-height: 1; }
+  .head-left, .head-right { display: flex; gap: 10px; align-items: center; }
+  .btn.icon { padding: .55em .7em; min-width: 2.6em; font-size: 1.3rem; }
+
+  /* ---------- garden ---------- */
+  #gardenPanel { width: min(820px, 100%); }
+  .garden-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: .8rem; }
+  .garden-head h2 { margin: 0; font-size: 1.8rem; }
+  #gSub { font-size: 1.15rem; font-weight: 700; color: var(--muted); margin-top: .2rem; }
+  .garden-head .round:disabled { visibility: hidden; }
+  #garden {
+    position: relative; border-radius: 22px; overflow: hidden;
+    height: 21rem; margin-bottom: 1rem; --plant: 3.6rem;
+  }
+  #gardenSky, #gardenFx, #gardenGuests, #beds { position: absolute; inset: 0; pointer-events: none; }
+  #gardenSky span { position: absolute; font-size: 2.4rem; line-height: 1; }
+  #gardenSky .star { font-size: 1rem; opacity: .85; }
+  .spot {
+    position: absolute; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .spot .plant { font-size: calc(var(--plant) * var(--s)); line-height: 1; transform-origin: 50% 100%; display: block; }
+  .spot::after {
+    content: ""; display: block; margin-top: -.25em;
+    width: calc(var(--plant) * var(--s) * .9); height: calc(var(--plant) * var(--s) * .18);
+    border-radius: 50%; background: rgba(0, 0, 0, .16);
+  }
+  .plant.grow { animation: grow 1.2s cubic-bezier(.2, 1.4, .4, 1) both; }
+  @keyframes grow { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+  #gardenGuests span { position: absolute; font-size: 2.4rem; animation: float 4s ease-in-out infinite; }
+  @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  #gardenFx span { position: absolute; top: -10%; font-size: 1.4rem; animation: fall linear infinite; opacity: .9; }
+  @keyframes fall {
+    0% { transform: translate(0, 0) rotate(0); }
+    50% { transform: translate(18px, 12rem) rotate(160deg); }
+    100% { transform: translate(-10px, 24rem) rotate(320deg); }
+  }
+  #gardenCount { font-size: 1.35rem; font-weight: 700; color: var(--muted); margin: 0 0 1rem; }
+  @media (orientation: landscape) {
+    #gardenPanel { width: min(1000px, 100%); padding: 1rem 1.4rem; }
+    #garden { height: 15rem; --plant: 3rem; }
+  }
+  #winPlant { font-size: 5rem; line-height: 1; display: inline-block; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="head-left">
+      <button class="btn" id="menuBtn">☰ Уровни</button>
+      <button class="btn" id="gardenBtn">🌳 Сад</button>
+    </div>
+    <div id="levelTitle">Уровень 1</div>
+    <div class="head-right">
+      <div id="progress">0 / 0</div>
+      <button class="btn icon" id="themeBtn" aria-label="Тема">🌙</button>
+    </div>
+  </header>
+
+  <div id="main">
+    <div id="board"><div id="grid"></div></div>
+
+    <div id="controls">
+      <div id="preview">
+        <div class="side" id="sideLeft"><button class="round" id="clearBtn" aria-label="Стереть">✕</button></div>
+        <span id="word"></span>
+        <div class="side" id="sideRight"><button class="round ok" id="checkBtn" aria-label="Проверить">✓</button></div>
+      </div>
+      <div id="msg"></div>
+      <div id="wheelWrap">
+        <div id="wheel"><svg id="lines"></svg></div>
+      </div>
+      <div id="buttons">
+        <button class="btn" id="hintBtn">💡 Подсказка</button>
+        <button class="btn" id="shuffleBtn">🔀 Перемешать</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- level list -->
+<div class="overlay" id="menu">
+  <div class="panel">
+    <h2>Выберите уровень</h2>
+    <div id="levelList"></div>
+    <div class="row">
+      <button class="btn" id="resetBtn">↺ Начать уровень заново</button>
+      <button class="btn primary" id="closeMenuBtn">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- level complete -->
+<div class="overlay" id="win">
+  <div class="panel">
+    <div id="winPlant">🎉</div>
+    <h2 id="winTitle">Молодец!</h2>
+    <p id="winText">Уровень пройден</p>
+    <div class="row">
+      <button class="btn" id="winGardenBtn">🌳 Посмотреть сад</button>
+      <button class="btn primary" id="nextBtn">Дальше ▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- garden -->
+<div class="overlay" id="gardenView">
+  <div class="panel" id="gardenPanel">
+    <div class="garden-head">
+      <button class="round" id="gPrev" aria-label="Предыдущий участок">◀</button>
+      <div><h2 id="gTitle">Сад</h2><div id="gSub"></div></div>
+      <button class="round" id="gNext" aria-label="Следующий участок">▶</button>
+    </div>
+    <div id="garden">
+      <div id="gardenSky"></div>
+      <div id="gardenFx"></div>
+      <div id="beds"></div>
+      <div id="gardenGuests"></div>
+    </div>
+    <p id="gardenCount"></p>
+    <div class="row">
+      <button class="btn primary" id="closeGardenBtn">Вернуться к игре</button>
+    </div>
+  </div>
+</div>
+
+<!-- confirm reset -->
+<div class="overlay" id="confirm">
+  <div class="panel">
+    <h2>Начать уровень заново?</h2>
+    <p>Все найденные слова на этом уровне будут стёрты.</p>
+    <div class="row">
+      <button class="btn" id="confirmNo">Нет</button>
+      <button class="btn primary" id="confirmYes">Да, заново</button>
+    </div>
+  </div>
+</div>
+
+<script src="levels.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
