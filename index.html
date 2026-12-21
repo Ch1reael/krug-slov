@@ -60,6 +60,14 @@
     --grass-bottom: #1f4a28;
     --mound: #5a4330;
   }
+  /* Space taken by the phone notch + Telegram's floating Close/⋯ buttons in full screen
+     (telegram-web-app.js fills the --tg-* variables; they are 0 outside Telegram) */
+  :root {
+    --safe-t: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
+    --safe-b: calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px));
+    --safe-l: calc(var(--tg-safe-area-inset-left, 0px) + var(--tg-content-safe-area-inset-left, 0px));
+    --safe-r: calc(var(--tg-safe-area-inset-right, 0px) + var(--tg-content-safe-area-inset-right, 0px));
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; height: 100%; overflow: hidden;
@@ -75,8 +83,8 @@
   #app {
     height: var(--app-h, 100vh);
     display: flex; flex-direction: column;
-    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
-             max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    padding: max(10px, env(safe-area-inset-top), var(--safe-t)) max(14px, env(safe-area-inset-right), var(--safe-r))
+             max(12px, env(safe-area-inset-bottom), var(--safe-b)) max(14px, env(safe-area-inset-left), var(--safe-l));
     gap: 10px;
   }
 
@@ -179,7 +187,8 @@
   .overlay {
     position: fixed; inset: 0; z-index: 10;
     background: var(--backdrop);
-    display: none; align-items: center; justify-content: center; padding: 20px;
+    display: none; align-items: center; justify-content: center;
+    padding: max(20px, var(--safe-t)) max(20px, var(--safe-r)) max(20px, var(--safe-b)) max(20px, var(--safe-l));
   }
   .overlay.show { display: flex; }
   .panel {

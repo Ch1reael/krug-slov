@@ -11,6 +11,10 @@
   if (tg) {
     tgCall(() => tg.ready());
     tgCall(() => tg.expand());
+    // True full screen (no Telegram title bar) on phones and tablets, Telegram 8.0+
+    if (tgHas('8.0') && /^(ios|android)/.test(tg.platform || '')) {
+      tgCall(() => tg.requestFullscreen());
+    }
     tgCall(() => tg.disableVerticalSwipes());          // swipes must not close the app
     tgCall(() => tg.enableClosingConfirmation && tg.disableClosingConfirmation());
   }
@@ -801,7 +805,8 @@
   // ============================================================
   let resizeTimer = null;
   window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(layout, 80); });
-  if (tg) tgCall(() => tg.onEvent('viewportChanged', () => layout()));
+  if (tg) ['viewportChanged', 'fullscreenChanged', 'safeAreaChanged', 'contentSafeAreaChanged']
+    .forEach(ev => tgCall(() => tg.onEvent(ev, () => layout())));
   document.addEventListener('gesturestart', (e) => e.preventDefault()); // no pinch zoom on iPad
 
   openLevel(currentIndexFromSave());
