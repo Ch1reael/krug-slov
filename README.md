@@ -15,12 +15,13 @@ A simple Russian word-circle crossword built as a Telegram Mini App. It has larg
 
 - **Swipe** across the letters in the circle to make a word, then lift the finger.
 - If swiping is hard, she can **tap** letters one at a time instead. A word that belongs in the grid fills in by itself. The **✓** button checks any other word, and **✕** clears the letters.
-- **💡 Подсказка** opens one letter. Hints are free and unlimited.
+- **💡 Подсказка** opens one letter and costs one hint from the bank (the number on the button). The bank starts with 5 hints; each new bonus word gives +1 and each level completed for the first time gives +1. "Start the level again" doesn't pay out twice. Change the numbers at `HINTS_START`, `HINTS_PER_BONUS`, `HINTS_PER_LEVEL` in game.js.
+- A level solved **without any hints** grows a golden flower ✨ in the garden.
 - **🔀 Перемешать** shuffles the letters in the circle.
 - **☰ Уровни** lets her pick any level or start the current level again.
 - **🌳 Сад** opens her garden. The garden is made of plots, one for every 10 levels, and each finished level grows one plant on its plot. Plots follow the seasons (spring, summer, autumn, winter, then spring again) and each has its own theme: «Цветник», «Ягодник», «Урожай», «Зимний двор», «Яблоневый сад», «Огород», «Грибная поляна», «Новый год» and so on, 12 different plots in total before they repeat. Spring has falling petals, autumn falling leaves, winter snow. Two visitors come to each plot: one when it is half grown, one when it is complete. The ◀ ▶ arrows flip between plots she has reached. After each level, the win screen shows the new plant, and when a plot is complete it announces the next plot.
   To change plot themes or plants, edit the `SEASONS` list in `game.js`.
-- **🌙 / ☀️** in the top right corner switches between the light and dark themes. The choice is remembered. On first launch the game follows Telegram's theme. In the dark theme the garden turns into a night garden with a moon and stars.
+- **🌙 / ☀️** in the top right corner switches between the light and dark themes. The choice is remembered. The game starts in the light theme. In the dark theme the garden turns into a night garden with a moon and stars.
 - Е and Ё count as the same letter.
 - Progress is saved automatically on the device and in Telegram's cloud storage.
 

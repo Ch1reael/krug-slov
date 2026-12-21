@@ -264,7 +264,24 @@
     #progress { font-size: .95rem; line-height: 1.2; }
     #buttons { flex-wrap: nowrap; gap: 10px; }
     #buttons .btn { font-size: 1rem; padding: .5em .8em; }
-  }  #winPlant { font-size: 5rem; line-height: 1; display: inline-block; }
+  }
+  #winPlant { font-size: 5rem; line-height: 1; display: inline-block; }
+
+  /* ---------- hint bank & golden flowers ---------- */
+  .badge {
+    display: inline-block; min-width: 1.6em; padding: 0 .35em; margin-left: .3em;
+    border-radius: 1em; background: var(--accent); color: #fff;
+    font-size: .85em; line-height: 1.6em; text-align: center;
+  }
+  #hintBtn.empty { opacity: .55; }
+  #hintBtn.empty .badge { background: var(--muted); }
+  .badge.bump { animation: pop .5s; }
+  .plant.gold, #winPlant.gold { filter: drop-shadow(0 0 6px #ffd23f) drop-shadow(0 0 14px #ffb800); }
+  .spot .sparkle {
+    position: absolute; top: -.2em; right: -.35em; font-size: calc(var(--plant) * var(--s) * .4);
+    animation: twinkle 1.8s ease-in-out infinite;
+  }
+  @keyframes twinkle { 0%,100% { opacity: .4; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
 </style>
 </head>
 <body>
@@ -297,7 +314,7 @@
         <div id="wheel"><svg id="lines"></svg></div>
       </div>
       <div id="buttons">
-        <button class="btn" id="hintBtn">💡 Подсказка</button>
+        <button class="btn" id="hintBtn">💡 Подсказка<span class="badge" id="hintCount">5</span></button>
         <button class="btn" id="shuffleBtn">🔀 Перемешать</button>
         <button class="btn primary" id="levelNextBtn" hidden>Следующий уровень ▶</button>
       </div>
@@ -365,7 +382,7 @@
 </div>
 
 <!-- ?v=… makes Telegram load fresh files after an update: raise the number when you change game.js -->
-<script src="levels.js?v=3"></script>
-<script src="game.js?v=3"></script>
+<script src="levels.js?v=4"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>

@@ -213,6 +213,16 @@
   let save = { ts: 0, current: null, levels: {} };
   try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && s.levels) save = s; } catch (e) {}
 
+  // ---------- hint bank: change these numbers to make hints rarer or more generous ----------
+  const HINTS_START = 5;      // hints in the bank when the game is opened for the first time
+  const HINTS_PER_BONUS = 1;  // reward for each bonus word (first time it is found)
+  const HINTS_PER_LEVEL = 1;  // reward for each level (first time it is completed)
+  function fixSave() {
+    if (typeof save.hints !== 'number') save.hints = HINTS_START;
+    for (const id in save.levels) if (save.levels[id].d) save.levels[id].r = 1;  // levels done before the bank existed
+  }
+  fixSave();
+
   // ---------- light / dark theme ----------
   function isDark() {
     return save.theme === 'dark';   // light unless dark was chosen with the 🌙 button
@@ -247,7 +257,7 @@
       if (err || !val) return;
       try {
         const s = JSON.parse(val);
-        if (s && s.levels && s.ts > save.ts) { save = s; try { localStorage.setItem(STORE_KEY, val); } catch (e) {} applyTheme(); openLevel(currentIndexFromSave()); }
+        if (s && s.levels && s.ts > save.ts) { save = s; fixSave(); try { localStorage.setItem(STORE_KEY, val); } catch (e) {} applyTheme(); openLevel(currentIndexFromSave()); }
       } catch (e) {}
     }));
   }
@@ -407,6 +417,16 @@
     $('shuffleBtn').hidden = solved;
     $('levelNextBtn').hidden = !solved;
     $('levelNextBtn').textContent = lastLevel ? 'К списку уровней' : 'Следующий уровень ▶';
+    updateHints();
+  }
+
+  function updateHints() {
+    $('hintCount').textContent = save.hints;
+    $('hintBtn').classList.toggle('empty', save.hints <= 0);
+  }
+  function addHints(n) {
+    save.hints += n; persist(); updateHints();
+    const b = $('hintCount'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
   }
 
   let msgTimer = null;
@@ -452,7 +472,10 @@
         afterFound();
       }
     } else if (lv.extra.has(w)) {
-      if (!st.b.includes(w)) { st.b.push(w); persist(); setMsg('Бонусное слово! ⭐', 'var(--ok)'); haptic('success'); }
+      if (!st.b.includes(w)) {
+        st.b.push(w); addHints(HINTS_PER_BONUS);
+        setMsg('Бонусное слово! ⭐ +' + HINTS_PER_BONUS + ' 💡', 'var(--ok)'); haptic('success');
+      }
       else setMsg('Это слово уже найдено');
       fadeWord('good');
     } else {
@@ -474,6 +497,7 @@
     });
   }
 
+  let lastRewarded = false;   // did the level just completed give a hint?
   function afterFound() {
     // a word whose every cell is already visible (via hints / crossings) counts as found
     let changed = true;
@@ -488,6 +512,9 @@
     const done = lv.targets.every((wi) => st.f.includes(lv.words[wi].n));
     if (done && !st.d) {
       st.d = 1; persist();
+      // hint reward only the first time a level is completed (not after "start again")
+      lastRewarded = !st.r;
+      if (!st.r) { st.r = 1; addHints(HINTS_PER_LEVEL); }
       setTimeout(showWin, 1100);
     }
   }
@@ -571,12 +598,19 @@
   $('hintBtn').addEventListener('click', () => {
     const open = lv.targets.filter((wi) => !st.f.includes(lv.words[wi].n));
     if (!open.length) return;
+    if (save.hints <= 0) {
+      setMsg('Подсказки закончились. Найдите бонусное слово ⭐ или пройдите уровень');
+      clearTimeout(msgTimer); msgTimer = setTimeout(() => { msgEl.style.opacity = 0; }, 4000);
+      haptic('warning');
+      return;
+    }
     // help with the word that is closest to being solved
     open.sort((a, b) => lv.wordCells[a].filter((k) => !isOpen(k)).length - lv.wordCells[b].filter((k) => !isOpen(k)).length);
     const wi = open[0];
     const k = lv.wordCells[wi].find((key) => !isOpen(key));
     if (!k) { afterFound(); return; }
     st.h.push(k);
+    save.hints--; updateHints();
     persist(); refreshCells();
     const el = cellEls.get(k);
     el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
@@ -620,7 +654,9 @@
   $('resetBtn').addEventListener('click', () => show('confirm'));
   $('confirmNo').addEventListener('click', () => hide('confirm'));
   $('confirmYes').addEventListener('click', () => {
-    save.levels[lv.id] = { f: [], h: [], b: [], d: 0 };
+    // bonus words and the "already rewarded" mark stay, so restarting can't farm hints
+    const old = save.levels[lv.id] || {};
+    save.levels[lv.id] = { f: [], h: [], b: old.b || [], d: 0, r: old.r || 0 };
     persist();
     hide('confirm'); hide('menu');
     openLevel(lv.index);
@@ -680,6 +716,8 @@
   function plotOf(i) { return Math.floor(i / PLOT_SIZE); }
   function plantFor(i) { const t = plotInfo(plotOf(i)).theme; return t.plants[(i % PLOT_SIZE) % t.plants.length]; }
   function isDone(i) { const l = LEVELS[i]; return !!(l && save.levels[l.id] && save.levels[l.id].d); }
+  // golden flower: level completed without a single hint
+  function isGold(i) { return isDone(i) && !(save.levels[LEVELS[i].id].h || []).length; }
   function plotCount() { return Math.ceil(LEVELS.length / PLOT_SIZE); }
   function lastOpenPlot() {   // the plots she has reached so far
     let last = 0;
@@ -694,7 +732,9 @@
     const last = lv.index >= LEVELS.length - 1;
     const info = plotInfo(plotOf(lv.index));
     const plantEl = $('winPlant');
+    const gold = isGold(lv.index);
     plantEl.textContent = plantFor(lv.index);
+    plantEl.classList.toggle('gold', gold);
     plantEl.classList.remove('grow'); void plantEl.offsetWidth; plantEl.classList.add('grow');
     let grown = 0;
     for (let i = info.first; i < info.first + info.size; i++) if (isDone(i)) grown++;
@@ -705,7 +745,9 @@
       text = 'Участок «' + info.theme.name + '» расцвёл полностью! Дальше вас ждёт новый участок: «' +
         next.theme.name + '» ' + next.theme.icon + ' (' + next.season.name.toLowerCase() + ').';
     }
-    $('winTitle').textContent = last ? 'Все уровни пройдены!' : 'Молодец!';
+    if (gold) text = 'Без единой подсказки! В саду вырос золотой цветок ✨ ' + text;
+    if (lastRewarded) text += ' Награда за уровень: +' + HINTS_PER_LEVEL + ' 💡';
+    $('winTitle').textContent = last ? 'Все уровни пройдены!' : gold ? 'Великолепно! ✨' : 'Молодец!';
     $('winText').textContent = text;
     $('nextBtn').textContent = last ? 'К списку уровней' : 'Следующий уровень ▶';
     show('win');
@@ -753,7 +795,7 @@
     }
 
     const beds = $('beds'); beds.innerHTML = '';
-    let grown = 0;
+    let grown = 0, golds = 0;
     for (let n = 0; n < info.size; n++) {
       const i = info.first + n;
       if (!isDone(i)) continue;
@@ -769,6 +811,13 @@
       if (i === gardenGrow) p.style.animationDelay = '.35s';
       p.textContent = theme.plants[n % theme.plants.length];
       spot.appendChild(p);
+      if (isGold(i)) {
+        golds++;
+        p.classList.add('gold');
+        const sp = document.createElement('span'); sp.className = 'sparkle'; sp.textContent = '✨';
+        sp.style.animationDelay = (n * 0.37) + 's';
+        spot.appendChild(sp);
+      }
       beds.appendChild(spot);
     }
 
@@ -789,6 +838,7 @@
       : grown === 0
         ? 'Здесь пока пусто. Пройдите уровень ' + (info.first + 1) + ', и появится первое растение.'
         : 'Выросло ' + grown + ' из ' + info.size + '. Ещё ' + left + ' ' + plural(left, 'уровень', 'уровня', 'уровней') + ' до полного цветения.';
+    if (golds) $('gardenCount').textContent += ' Золотых: ' + golds + ' ✨';
   }
   function plural(n, one, few, many) {
     const a = n % 10, b = n % 100;
