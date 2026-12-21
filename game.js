@@ -11,9 +11,14 @@
   if (tg) {
     tgCall(() => tg.ready());
     tgCall(() => tg.expand());
-    // True full screen (no Telegram title bar) on phones and tablets, Telegram 8.0+
-    if (tgHas('8.0') && /^(ios|android)/.test(tg.platform || '')) {
-      tgCall(() => tg.requestFullscreen());
+    // True full screen (no Telegram title bar) on phones and tablets, Telegram 8.0+.
+    // Skip only the desktop / browser versions of Telegram.
+    const desktop = /^(tdesktop|macos|web|weba|webk|unigram)$/.test(tg.platform || '');
+    tgCall(() => tg.onEvent('fullscreenFailed', (e) => { window.__fsError = (e && e.error) || 'ошибка'; }));
+    const goFull = () => { if (!tg.isFullscreen) tgCall(() => tg.requestFullscreen()); };
+    if (tgHas('8.0') && !desktop) {
+      goFull();
+      setTimeout(goFull, 600);   // some clients ignore a request made while the app is still opening
     }
     tgCall(() => tg.disableVerticalSwipes());          // swipes must not close the app
     tgCall(() => tg.enableClosingConfirmation && tg.disableClosingConfirmation());
@@ -581,6 +586,12 @@
 
   // ---------- level menu ----------
   function showMenu() {
+    // small grey line at the bottom of the menu: helps find out why full screen does not work
+    if (tg && tg.initData) {
+      $('tgInfo').textContent = 'Telegram ' + tg.version + ' · ' + tg.platform +
+        ' · полный экран: ' + (tg.isFullscreen ? 'да' : 'нет') +
+        (window.__fsError ? ' (' + window.__fsError + ')' : '');
+    }
     const list = $('levelList'); list.innerHTML = '';
     LEVELS.forEach((l, i) => {
       const b = document.createElement('button');

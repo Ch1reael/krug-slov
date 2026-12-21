@@ -183,6 +183,8 @@
 
   #buttons { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
   #buttons [hidden] { display: none; }
+  #tgInfo { margin: 14px 0 0; font-size: .7rem; opacity: .5; text-align: center; }
+  #tgInfo:empty { display: none; }
 
   /* ---------- overlays ---------- */
   .overlay {
@@ -312,6 +314,7 @@
       <button class="btn" id="resetBtn">↺ Начать уровень заново</button>
       <button class="btn primary" id="closeMenuBtn">Закрыть</button>
     </div>
+    <p id="tgInfo"></p>
   </div>
 </div>
 
@@ -361,7 +364,8 @@
   </div>
 </div>
 
-<script src="levels.js"></script>
-<script src="game.js"></script>
+<!-- ?v=… makes Telegram load fresh files after an update: raise the number when you change game.js -->
+<script src="levels.js?v=3"></script>
+<script src="game.js?v=3"></script>
 </body>
 </html>
