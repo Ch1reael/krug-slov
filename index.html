@@ -183,6 +183,8 @@
     background: var(--surface); box-shadow: 0 3px 0 var(--shadow);
   }
   .round.ok { background: var(--ok); color: #fff; box-shadow: 0 3px 0 #2d6b46; }
+  .round.no { background: #e0392b; color: #fff; box-shadow: 0 3px 0 #9c2318; }   /* red ✕: erase the letters */
+  .round.ok:active, .round.no:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
   .round:disabled { opacity: .35; }
 
   #buttons { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
@@ -309,7 +311,7 @@
 
     <div id="controls">
       <div id="preview">
-        <div class="side" id="sideLeft"><button class="round" id="clearBtn" aria-label="Стереть">✕</button></div>
+        <div class="side" id="sideLeft"><button class="round no" id="clearBtn" aria-label="Стереть">✕</button></div>
         <span id="word"></span>
         <div class="side" id="sideRight"><button class="round ok" id="checkBtn" aria-label="Проверить">✓</button></div>
       </div>
