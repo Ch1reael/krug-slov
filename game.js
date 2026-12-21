@@ -297,7 +297,7 @@
     order = lv.letters.map((_, k) => k);
     shuffleArr(order, Math.random);
     sel = []; dragging = false;
-    $('levelTitle').textContent = 'Уровень ' + (lv.index + 1);
+    $('levelTitle').innerHTML = '<span class="lvw">Уровень </span>' + (lv.index + 1);
     buildGrid(); buildWheel(); layout(); updateProgress(); updateWord();
     setMsg('');
   }
@@ -873,6 +873,18 @@
     if (gardenThenNext) { gardenThenNext = false; goNext(); }
   });
   // ---------- theme button ----------
+  // red ✕ in the top corner: leave the game (progress is saved first)
+  if (tg && tg.initData) {
+    $('exitBtn').hidden = false;
+    $('exitBtn').addEventListener('click', () => {
+      save.ts = Date.now();
+      const str = JSON.stringify(save);
+      try { localStorage.setItem(STORE_KEY, str); } catch (e) {}
+      if (HAS_CLOUD && str.length < 4000) tgCall(() => tg.CloudStorage.setItem(STORE_KEY, str, () => {}));
+      setTimeout(() => tgCall(() => tg.close()), 250);
+    });
+  }
+
   $('themeBtn').addEventListener('click', () => {
     save.theme = isDark() ? 'light' : 'dark';
     persist(); applyTheme();

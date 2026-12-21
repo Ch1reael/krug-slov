@@ -183,8 +183,7 @@
     background: var(--surface); box-shadow: 0 3px 0 var(--shadow);
   }
   .round.ok { background: var(--ok); color: #fff; box-shadow: 0 3px 0 #2d6b46; }
-  .round.no { background: #e0392b; color: #fff; box-shadow: 0 3px 0 #9c2318; }   /* red ✕: erase the letters */
-  .round.ok:active, .round.no:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
+  .round.ok:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
   .round:disabled { opacity: .35; }
 
   #buttons { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
@@ -220,6 +219,10 @@
   .big-emoji { font-size: 4rem; line-height: 1; }
   .head-left, .head-right { display: flex; gap: 10px; align-items: center; }
   .btn.icon { padding: .55em .7em; min-width: 2.6em; font-size: 1.3rem; }
+  /* red "exit the game" button (only shown inside Telegram) */
+  #exitBtn { background: #e0392b; color: #fff; font-weight: 800; box-shadow: 0 3px 0 #9c2318; }
+  #exitBtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #9c2318; }
+  #exitBtn[hidden] { display: none; }
 
   /* ---------- garden ---------- */
   #gardenPanel { width: min(820px, 100%); }
@@ -264,12 +267,17 @@
     header { gap: 6px; }
     .head-left, .head-right { gap: 6px; }
     header .lbl { display: none; }
-    header .btn { padding: .4em .6em; min-width: 2.4em; min-height: 2.4em; font-size: 1.2rem; }
+    header .btn, header .btn.icon { padding: .3em .45em; min-width: 2.2em; min-height: 2.2em; font-size: 1.1rem; }
     #center { flex-direction: column; align-items: center; gap: 0; }
-    #levelTitle { font-size: 1.2rem; line-height: 1.2; }
+    #levelTitle { font-size: 1.15rem; line-height: 1.2; white-space: nowrap; }
     #progress { font-size: .95rem; line-height: 1.2; }
     #buttons { flex-wrap: nowrap; gap: 10px; }
     #buttons .btn { font-size: 1rem; padding: .5em .8em; }
+  }
+  /* very narrow phones: "№ 1" instead of "Уровень 1" so the header buttons fit */
+  @media (max-width: 400px) {
+    #levelTitle .lvw { display: none; }
+    #levelTitle::before { content: "№ "; }
   }
   #winPlant { font-size: 5rem; line-height: 1; display: inline-block; }
 
@@ -303,6 +311,7 @@
     </div>
     <div class="head-right">
       <button class="btn icon" id="themeBtn" aria-label="Тема">🌙</button>
+      <button class="btn icon" id="exitBtn" aria-label="Выйти из игры" hidden>✕<span class="lbl"> Выйти</span></button>
     </div>
   </header>
 
@@ -311,7 +320,7 @@
 
     <div id="controls">
       <div id="preview">
-        <div class="side" id="sideLeft"><button class="round no" id="clearBtn" aria-label="Стереть">✕</button></div>
+        <div class="side" id="sideLeft"><button class="round" id="clearBtn" aria-label="Стереть">✕</button></div>
         <span id="word"></span>
         <div class="side" id="sideRight"><button class="round ok" id="checkBtn" aria-label="Проверить">✓</button></div>
       </div>
@@ -388,7 +397,7 @@
 </div>
 
 <!-- ?v=… makes Telegram load fresh files after an update: raise the number when you change game.js -->
-<script src="levels.js?v=6"></script>
-<script src="game.js?v=6"></script>
+<script src="levels.js?v=7"></script>
+<script src="game.js?v=7"></script>
 </body>
 </html>
