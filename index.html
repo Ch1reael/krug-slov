@@ -116,6 +116,8 @@
     #main { flex-direction: row; }
     #board { flex: 1.25 1 0; }
     #controls { flex: 1 1 0; justify-content: center; min-width: 0; }
+    #buttons { gap: 10px; }                                   /* both buttons fit in one row */
+    #buttons .btn { font-size: .95rem; padding: .5em .8em; }
   }
 
   /* ---------- crossword grid ---------- */
@@ -384,7 +386,7 @@
 </div>
 
 <!-- ?v=… makes Telegram load fresh files after an update: raise the number when you change game.js -->
-<script src="levels.js?v=5"></script>
-<script src="game.js?v=5"></script>
+<script src="levels.js?v=6"></script>
+<script src="game.js?v=6"></script>
 </body>
 </html>

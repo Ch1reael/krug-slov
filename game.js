@@ -337,9 +337,12 @@
     const controls = $('controls');
     let size;
     if (landscape) {
+      // measure the real free height of the right column: it already excludes the header
+      // and the space kept free for Telegram's buttons / the iPad status bar
       const colW = controls.clientWidth || vw * 0.44;
-      const used = $('preview').offsetHeight + $('msg').offsetHeight + $('buttons').offsetHeight + $('app').querySelector('header').offsetHeight + 70;
-      size = Math.min(colW - 24, vh - used);
+      const colH = $('main').clientHeight || vh * 0.8;
+      const used = $('preview').offsetHeight + $('msg').offsetHeight + $('buttons').offsetHeight + 3 * 8 + 12;
+      size = Math.min(colW - 24, colH - used);
     } else {
       size = Math.min(vw - 60, vh * 0.36);
     }
