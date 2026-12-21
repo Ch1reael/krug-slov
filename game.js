@@ -206,8 +206,7 @@
 
   // ---------- light / dark theme ----------
   function isDark() {
-    if (save.theme) return save.theme === 'dark';
-    return !!(tg && tg.initData && tg.colorScheme === 'dark');   // first run: follow Telegram
+    return save.theme === 'dark';   // light unless dark was chosen with the 🌙 button
   }
   function applyTheme() {
     const dark = isDark();

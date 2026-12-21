@@ -96,8 +96,9 @@
   .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow); }
   .btn.primary { background: var(--accent); color: #fff; box-shadow: 0 3px 0 var(--accent-dark); }
   .btn.primary:active { box-shadow: 0 1px 0 var(--accent-dark); }
-  #levelTitle { font-size: 1.5rem; font-weight: 800; text-align: center; flex: 1; }
-  #progress { font-size: 1.1rem; font-weight: 700; color: var(--muted); min-width: 5.5em; text-align: right; }
+  #center { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: .7em; }
+  #levelTitle { font-size: 1.5rem; font-weight: 800; text-align: center; white-space: nowrap; }
+  #progress { font-size: 1.1rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
 
   /* ---------- layout ---------- */
   #main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -240,19 +241,32 @@
     #gardenPanel { width: min(1000px, 100%); padding: 1rem 1.4rem; }
     #garden { height: 15rem; --plant: 3rem; }
   }
-  #winPlant { font-size: 5rem; line-height: 1; display: inline-block; }
+  /* ---------- phones ---------- */
+  @media (max-width: 600px) {
+    header { gap: 6px; }
+    .head-left, .head-right { gap: 6px; }
+    header .lbl { display: none; }
+    header .btn { padding: .4em .6em; min-width: 2.4em; min-height: 2.4em; font-size: 1.2rem; }
+    #center { flex-direction: column; align-items: center; gap: 0; }
+    #levelTitle { font-size: 1.2rem; line-height: 1.2; }
+    #progress { font-size: .95rem; line-height: 1.2; }
+    #buttons { flex-wrap: nowrap; gap: 10px; }
+    #buttons .btn { font-size: 1rem; padding: .5em .8em; }
+  }  #winPlant { font-size: 5rem; line-height: 1; display: inline-block; }
 </style>
 </head>
 <body>
 <div id="app">
   <header>
     <div class="head-left">
-      <button class="btn" id="menuBtn">☰ Уровни</button>
-      <button class="btn" id="gardenBtn">🌳 Сад</button>
+      <button class="btn" id="menuBtn" aria-label="Уровни">☰<span class="lbl"> Уровни</span></button>
+      <button class="btn" id="gardenBtn" aria-label="Сад">🌳<span class="lbl"> Сад</span></button>
     </div>
-    <div id="levelTitle">Уровень 1</div>
-    <div class="head-right">
+    <div id="center">
+      <div id="levelTitle">Уровень 1</div>
       <div id="progress">0 / 0</div>
+    </div>
+    <div class="head-right">
       <button class="btn icon" id="themeBtn" aria-label="Тема">🌙</button>
     </div>
   </header>
