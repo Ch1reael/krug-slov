@@ -469,7 +469,8 @@
       const used = $('preview').offsetHeight + $('msg').offsetHeight + $('buttons').offsetHeight + 3 * 8 + 12;
       size = Math.min(colW - 24, colH - used);
     } else {
-      size = Math.min(vw - 60, vh * 0.36);
+      // phones: a slightly smaller wheel leaves more height for the crossword
+      size = Math.min(vw - 60, vh * (vw <= 600 ? 0.29 : 0.36));
     }
     size = Math.max(200, Math.min(size, 560));
     wheelEl.style.width = wheelEl.style.height = size + 'px';
@@ -488,7 +489,7 @@
         el.style.left = c.c * cellSize + 'px';
         el.style.top = c.r * cellSize + 'px';
         el.style.width = el.style.height = inner + 'px';
-        el.style.fontSize = Math.round(inner * 0.62) + 'px';
+        el.style.fontSize = Math.round(inner * 0.7) + 'px';
       }
     });
   }
@@ -527,6 +528,7 @@
   function updateWord() {
     wordEl.className = '';
     wordEl.textContent = currentWord();
+    if (sel.length) { clearTimeout(msgTimer); msgEl.style.opacity = 0; }  // typing: the word replaces the message
     letterEls.forEach((el, i) => el.classList.toggle('sel', sel.includes(i)));
     const tapMode = sel.length > 0 && !dragging;
     $('sideLeft').classList.toggle('show', tapMode);
@@ -567,7 +569,7 @@
     while (text && msgEl.scrollHeight > msgEl.clientHeight + 1 && fs > 13) {
       fs -= 1; msgEl.style.fontSize = fs + 'px';
     }
-    msgEl.style.opacity = 1;
+    msgEl.style.opacity = text ? 1 : 0;
     clearTimeout(msgTimer);
     if (text) msgTimer = setTimeout(() => { msgEl.style.opacity = 0; }, 2200);
   }
