@@ -744,7 +744,7 @@
     const open = lv.targets.filter((wi) => !st.f.includes(lv.words[wi].n));
     if (!open.length) return;
     if (save.hints <= 0) {
-      setMsg('Подсказки закончились. Найдите бонусное слово ⭐');
+      setMsg('Подсказки закончились. Найди бонусное слово ⭐');
       clearTimeout(msgTimer); msgTimer = setTimeout(() => { msgEl.style.opacity = 0; }, 4000);
       haptic('warning');
       return;
@@ -892,6 +892,47 @@
   }
 
   // ---------- win ----------
+  // ---------- praise on the win screen ----------
+  // [title, line under it]; a random one is picked, never the same twice in a row
+  const PRAISE = {
+    usual: [
+      ['Молодец!', 'Все слова найдены!'], ['Отлично!', 'Так держать!'], ['Умница!', 'Голова работает как часы.'],
+      ['Браво!', 'Кроссворд разгадан.'], ['Здорово!', 'Ещё одна победа.'], ['Вот это да!', 'Ни одно слово не ускользнуло.'],
+      ['Прекрасно!', 'Цветок в саду уже растёт.'], ['Замечательно!', 'Слова сами складываются.'],
+      ['Ура!', 'Уровень пройден.'], ['Чудесно!', 'Приятно посмотреть.'],
+    ],
+    gold: [
+      ['Великолепно! ✨', 'Ни одной подсказки!'], ['Блестяще! ✨', 'Всё сама, от первой буквы до последней.'],
+      ['Настоящий мастер слова! ✨', 'Без единой подсказки.'], ['Высший класс! ✨', 'Подсказки даже не понадобились.'],
+      ['Золотые руки, золотая голова! ✨', 'Ни одной подсказки.'], ['Вот это эрудиция! ✨', 'Всё сама, без подсказок.'],
+    ],
+    bonus: [
+      ['Какой богатый словарный запас! ⭐', 'Нашлись даже лишние слова.'], ['Нашлись даже лишние слова! ⭐', 'Вот это словарный запас.'],
+      ['Слов больше, чем нужно было! ⭐', 'Отличная находчивость.'],
+    ],
+    morning: [['С добрым утром и с победой! ☀️', 'Отличное начало дня.']],
+    evening: [['Отличное завершение дня! 🌙', 'Уровень пройден.']],
+  };
+  const BONUS_FOR_PRAISE = 3;   // this many bonus words in a level earns the "bonus" praise
+  let lastPraise = '';
+  function pickPraise(list) {
+    const pool = list.length > 1 ? list.filter((p) => p[0] !== lastPraise) : list;
+    const p = pool[Math.floor(Math.random() * pool.length)];
+    lastPraise = p[0];
+    return p;
+  }
+  function praiseFor(gold) {
+    const st = save.levels[lv.id] || {};
+    if (gold) return pickPraise(PRAISE.gold);
+    if ((st.b || []).length >= BONUS_FOR_PRAISE) return pickPraise(PRAISE.bonus);
+    const h = new Date().getHours();
+    if (Math.random() < 0.25) {   // now and then, a greeting for the time of day
+      if (h >= 5 && h < 11) return pickPraise(PRAISE.morning);
+      if (h >= 20 || h < 2) return pickPraise(PRAISE.evening);
+    }
+    return pickPraise(PRAISE.usual);
+  }
+
   function showWin() {
     const last = lv.index >= LEVELS.length - 1;
     const info = plotInfo(plotOf(lv.index));
@@ -902,16 +943,20 @@
     plantEl.classList.remove('grow'); void plantEl.offsetWidth; plantEl.classList.add('grow');
     let grown = 0;
     for (let i = info.first; i < info.first + info.size; i++) if (isDone(i)) grown++;
-    let text = (last ? 'Вы прошли все уровни!' : 'Уровень ' + (lv.index + 1) + ' пройден.') +
-      ' На участке «' + info.theme.name + '» выросло новое растение.';
+    let [title, line] = praiseFor(gold);
+    const n = lv.index + 1;
+    let text = line + ' На участке «' + info.theme.name + '» выросло новое растение' + (gold ? ', и оно золотое ✨' : '') + '.';
     if (grown === info.size && !last) {
       const next = plotInfo(info.p + 1);
-      text = 'Участок «' + info.theme.name + '» расцвёл полностью! Дальше вас ждёт новый участок: «' +
-        next.theme.name + '» ' + next.theme.icon + ' (' + next.season.name.toLowerCase() + ').';
+      title = 'Участок «' + info.theme.name + '» весь в цветах! ' + info.theme.icon;
+      text = line + ' Дальше тебя ждёт новый участок: «' + next.theme.name + '» ' + next.theme.icon +
+        ' (' + next.season.name.toLowerCase() + ').';
     }
-    if (gold) text = 'Без единой подсказки! В саду вырос золотой цветок ✨ ' + text;
+    if (n % 100 === 0) title = n + ' уровней позади! Это настоящий рекорд! 🏆';
+    else if (n % 50 === 0) title = 'Уже ' + n + ' уровней! Какая ты упорная! 🎉';
+    if (last) { title = 'Все уровни пройдены! Ты чемпион! 👑'; text = line + ' Ты прошла все ' + LEVELS.length + ' уровней.'; }
     if (lastRewarded) text += ' Награда за уровень: +' + HINTS_PER_LEVEL + ' 💡';
-    $('winTitle').textContent = last ? 'Все уровни пройдены!' : gold ? 'Великолепно! ✨' : 'Молодец!';
+    $('winTitle').textContent = title;
     $('winText').textContent = text;
     $('nextBtn').textContent = last ? 'К списку уровней' : 'Следующий уровень ▶';
     show('win');
@@ -1000,7 +1045,7 @@
     $('gardenCount').textContent = left === 0
       ? 'Участок расцвёл полностью! 🎉'
       : grown === 0
-        ? 'Здесь пока пусто. Пройдите уровень ' + (info.first + 1) + ', и появится первое растение.'
+        ? 'Здесь пока пусто. Пройди уровень ' + (info.first + 1) + ', и появится первое растение.'
         : 'Выросло ' + grown + ' из ' + info.size + '. Ещё ' + left + ' ' + plural(left, 'уровень', 'уровня', 'уровней') + ' до полного цветения.';
     if (golds) $('gardenCount').textContent += ' Золотых: ' + golds + ' ✨';
   }
