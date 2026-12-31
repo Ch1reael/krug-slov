@@ -73,7 +73,13 @@ Then open the address it prints in your browser.
 
 ## Putting it on Telegram
 
-1. **Host the four files (`index.html`, `game.js`, `levels.js`, `telegram-web-app.js`) on any HTTPS static host.** For a player in Russia, use **Yandex Object Storage** (Yandex Cloud static website hosting; the most reliable there) or **GitHub Pages** (free; mostly reachable from Russia as of late 2026). Avoid Cloudflare Pages, Vercel and Netlify, which are often blocked or unstable in Russia. You get a URL like `https://your-name.github.io/krug-slov/`.
+1. **Host the four files (`index.html`, `game.js`, `levels.js`, `telegram-web-app.js`) on any HTTPS static host.**
+   - The game is published on **SourceCraft Sites** (Yandex, free, reachable from Russia): https://krug-slov.sourcecraft.site/krug-slov/. The `.sourcecraft/sites.yaml` file turns publishing on.
+   - The site updates a few minutes after each push.
+   - SourceCraft forbids embedding its sites in frames, so the game opens in the Telegram apps but probably not on web.telegram.org.
+   - A copy also stays on GitHub Pages, at https://ch1reael.github.io/krug-slov/. Some Russian mobile operators block it.
+   - `git push` sends to both places: the `origin` remote has two push addresses.
+   - Avoid Cloudflare Pages, Vercel and Netlify, which are often blocked or unstable in Russia.
 2. In Telegram, open **@BotFather**:
    - Send `/newbot` and follow the steps to create a bot.
    - Send `/newapp`, choose the bot, and give it a title, description and photo. When it asks for the Web App URL, paste your hosting URL. You get a link like `t.me/YourBot/game`.
