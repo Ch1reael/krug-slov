@@ -206,7 +206,16 @@
   }
   .panel h2 { margin: .2em 0 .6em; font-size: 1.9rem; }
   .panel p { font-size: 1.3rem; margin: .4em 0 1em; color: var(--muted); }
-  #levelList { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); gap: 12px; margin-bottom: 1.2rem; }
+  /* level list: scrolls by itself, so the title and the buttons below stay in view */
+  #levelList {
+    position: relative; max-height: 58vh; overflow-y: auto; margin: 0 -6px 1.2rem; padding: 4px 6px 8px;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain; text-align: left;
+  }
+  .lvl-group + .lvl-group { margin-top: 1.1rem; }
+  .lvl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 2px .5rem; font-weight: 800; font-size: 1.15rem; }
+  .lvl-head small { font-weight: 600; font-size: .85rem; color: var(--muted); white-space: nowrap; }
+  .lvl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); gap: 12px; }
+  .lvl.gold::after { content: "✨"; }
   .lvl {
     aspect-ratio: 1; border: none; border-radius: 18px;
     font-size: 1.6rem; font-weight: 800; background: var(--surface); box-shadow: 0 3px 0 var(--shadow);
@@ -407,7 +416,7 @@
 </div>
 
 <!-- ?v=… makes Telegram load fresh files after an update: raise the number when you change game.js -->
-<script src="levels.js?v=10"></script>
-<script src="game.js?v=10"></script>
+<script src="levels.js?v=11"></script>
+<script src="game.js?v=11"></script>
 </body>
 </html>

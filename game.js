@@ -179,6 +179,13 @@
     });
 
     const id = hash(words.map((w) => w.n).join(','));
+    return { id, index, raw, words, letters, ready: false };
+  }
+
+  // The crossword layout takes a moment, so it is made only when a level is opened.
+  function finishLevel(lv) {
+    if (lv.ready) return lv;
+    const { words, raw, id } = lv;
     const layout = buildLayout(words.map((w) => w.n), parseInt(id, 36) || 1);
 
     // grid cells
@@ -199,12 +206,14 @@
     const extra = new Set(layout.unplaced.map((i) => words[i].n));
     (raw.bonus || []).forEach((b) => extra.add(norm(b)));
 
-    return { id, index, words, letters, rows: layout.rows, cols: layout.cols, cells, wordCells, targets, extra };
+    Object.assign(lv, { rows: layout.rows, cols: layout.cols, cells, wordCells, targets, extra, ready: true });
+    return lv;
   }
 
-  const LEVELS = (window.LEVELS || []).map(prepareLevel).filter((l) => l.targets.length > 0);
+  const LEVELS = (window.LEVELS || []).map(prepareLevel).filter((l) => l.words.length > 0);
   LEVELS.forEach((l, i) => { l.index = i; });
   window.__levels = LEVELS; // handy for checking levels in the browser console
+  window.__finish = finishLevel;
 
   // ============================================================
   //  Saved progress
@@ -416,7 +425,7 @@
 
   function openLevel(i) {
     if (!LEVELS.length) { $('levelTitle').textContent = 'Нет уровней'; return; }
-    lv = LEVELS[Math.max(0, Math.min(i, LEVELS.length - 1))];
+    lv = finishLevel(LEVELS[Math.max(0, Math.min(i, LEVELS.length - 1))]);
     st = levelState(lv);
     save.current = lv.id; persist();
     order = lv.letters.map((_, k) => k);
@@ -763,15 +772,33 @@
         (window.__fsError ? ' (' + window.__fsError + ')' : '') +
         ' · облако: ' + cloudStatus;
     }
+    // levels in groups of 10, one group per garden plot
     const list = $('levelList'); list.innerHTML = '';
-    LEVELS.forEach((l, i) => {
-      const b = document.createElement('button');
-      b.className = 'lvl' + (save.levels[l.id] && save.levels[l.id].d ? ' done' : '') + (l === lv ? ' current' : '');
-      b.textContent = i + 1;
-      b.addEventListener('click', () => { hide('menu'); openLevel(i); });
-      list.appendChild(b);
-    });
+    let current = null;
+    for (let p = 0; p < plotCount(); p++) {
+      const info = plotInfo(p);
+      const group = document.createElement('div'); group.className = 'lvl-group';
+      const head = document.createElement('div'); head.className = 'lvl-head';
+      let done = 0;
+      for (let i = info.first; i < info.first + info.size; i++) if (isDone(i)) done++;
+      head.innerHTML = '<span>' + info.theme.icon + ' ' + info.theme.name + '</span><small>' +
+        info.season.name.toLowerCase() + ' · ' + (info.first + 1) + '–' + (info.first + info.size) +
+        (done === info.size ? ' · ✓' : '') + '</small>';
+      const grid = document.createElement('div'); grid.className = 'lvl-grid';
+      for (let i = info.first; i < info.first + info.size; i++) {
+        const l = LEVELS[i];
+        const b = document.createElement('button');
+        b.className = 'lvl' + (isDone(i) ? ' done' : '') + (isGold(i) ? ' gold' : '') + (l === lv ? ' current' : '');
+        b.textContent = i + 1;
+        b.addEventListener('click', () => { hide('menu'); openLevel(i); });
+        if (l === lv) current = b;
+        grid.appendChild(b);
+      }
+      group.appendChild(head); group.appendChild(grid); list.appendChild(group);
+    }
     show('menu');
+    // show the current level in the middle of the list
+    if (current) list.scrollTop = Math.max(0, current.offsetTop - list.clientHeight / 2 + current.offsetHeight / 2);
   }
   function show(id) {
     $(id).classList.add('show');
